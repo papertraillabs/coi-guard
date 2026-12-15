@@ -1,0 +1,664 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>COI Guard — Vendor Insurance Compliance</title>
+  <style>
+    :root {
+      --bg: #f8fafc;
+      --card: #ffffff;
+      --border: #e2e8f0;
+      --text: #0f172a;
+      --muted: #64748b;
+      --primary: #0f172a;
+      --green-bg: #dcfce7;
+      --green-fg: #166534;
+      --amber-bg: #fef3c7;
+      --amber-fg: #92400e;
+      --red-bg: #fee2e2;
+      --red-fg: #991b1b;
+      --gray-bg: #f1f5f9;
+      --gray-fg: #475569;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.45;
+    }
+    header {
+      background: var(--card);
+      border-bottom: 1px solid var(--border);
+      padding: 0.9rem 1.5rem;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 1rem;
+      flex-wrap: wrap;
+    }
+    .brand { font-weight: 700; font-size: 1.05rem; }
+    .brand span { color: var(--muted); font-weight: 500; font-size: 0.9rem; margin-left: 0.4rem; }
+    .actions { display: flex; gap: 0.5rem; align-items: center; flex-wrap: wrap; }
+    button, .btn-link {
+      border: 1px solid var(--border);
+      background: var(--card);
+      color: var(--text);
+      padding: 0.48rem 0.85rem;
+      border-radius: 8px;
+      font-size: 0.85rem;
+      font-weight: 500;
+      cursor: pointer;
+      text-decoration: none;
+      display: inline-flex;
+      align-items: center;
+      gap: 0.35rem;
+    }
+    button.primary { background: var(--primary); color: #fff; border-color: var(--primary); }
+    button.success { background: #15803d; color: #fff; border-color: #15803d; }
+    button.danger { background: #b91c1c; color: #fff; border-color: #b91c1c; }
+    button:disabled { opacity: 0.55; cursor: not-allowed; }
+    main { max-width: 1240px; margin: 1.4rem auto; padding: 0 1.2rem 3rem; }
+    .stats {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(170px, 1fr));
+      gap: 0.85rem;
+      margin-bottom: 1.25rem;
+    }
+    .stat-card, .panel {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 1rem 1.1rem;
+    }
+    .stat-label { font-size: 0.78rem; color: var(--muted); text-transform: uppercase; letter-spacing: 0.04em; }
+    .stat-val { font-size: 1.65rem; font-weight: 700; margin-top: 0.2rem; }
+    .panel { margin-bottom: 1.25rem; }
+    .panel h2 { margin: 0 0 0.85rem; font-size: 1rem; }
+    table { width: 100%; border-collapse: collapse; font-size: 0.88rem; }
+    th, td { text-align: left; padding: 0.65rem 0.55rem; border-bottom: 1px solid var(--border); vertical-align: middle; }
+    th { font-size: 0.76rem; text-transform: uppercase; color: var(--muted); letter-spacing: 0.04em; }
+    .pill {
+      display: inline-block;
+      padding: 0.18rem 0.55rem;
+      border-radius: 999px;
+      font-size: 0.75rem;
+      font-weight: 600;
+      text-transform: uppercase;
+    }
+    .pill.compliant, .pill.pass { background: var(--green-bg); color: var(--green-fg); }
+    .pill.expiring_soon, .pill.warn { background: var(--amber-bg); color: var(--amber-fg); }
+    .pill.non_compliant, .pill.expired, .pill.fail { background: var(--red-bg); color: var(--red-fg); }
+    .pill.missing, .pill.pending_review, .pill.info { background: var(--gray-bg); color: var(--gray-fg); }
+    .grid-2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 0.75rem; }
+    label { display: block; font-size: 0.78rem; color: var(--muted); margin-bottom: 0.25rem; font-weight: 500; }
+    input, select, textarea {
+      width: 100%;
+      border: 1px solid var(--border);
+      border-radius: 7px;
+      padding: 0.48rem 0.6rem;
+      font-size: 0.86rem;
+      font-family: inherit;
+    }
+    textarea { min-height: 64px; resize: vertical; }
+    .banner {
+      padding: 0.65rem 0.9rem;
+      border-radius: 8px;
+      font-size: 0.85rem;
+      margin-bottom: 1rem;
+      display: none;
+    }
+    .banner.show { display: block; }
+    .banner.warn { background: var(--amber-bg); color: var(--amber-fg); border: 1px solid #fde68a; }
+    .banner.info { background: #eff6ff; color: #1e40af; border: 1px solid #bfdbfe; }
+    .modal-backdrop {
+      position: fixed;
+      inset: 0;
+      background: rgba(15, 23, 42, 0.55);
+      display: none;
+      align-items: stretch;
+      justify-content: center;
+      padding: 1rem;
+      z-index: 50;
+    }
+    .modal-backdrop.open { display: flex; }
+    .review-modal {
+      background: var(--card);
+      border-radius: 12px;
+      width: 100%;
+      max-width: 1380px;
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+    }
+    .review-head {
+      padding: 0.8rem 1.2rem;
+      border-bottom: 1px solid var(--border);
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 1rem;
+    }
+    .review-body {
+      flex: 1;
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      min-height: 0;
+    }
+    @media (max-width: 900px) {
+      .review-body { grid-template-columns: 1fr; overflow-y: auto; }
+    }
+    .pdf-pane {
+      border-right: 1px solid var(--border);
+      background: #334155;
+      display: flex;
+      flex-direction: column;
+      min-height: 460px;
+    }
+    .pdf-pane iframe { flex: 1; width: 100%; border: 0; }
+    .form-pane { padding: 1rem 1.2rem; overflow-y: auto; }
+    .check-item {
+      display: flex;
+      gap: 0.6rem;
+      align-items: flex-start;
+      padding: 0.48rem 0;
+      border-bottom: 1px solid var(--border);
+      font-size: 0.85rem;
+    }
+    .policy-card {
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 0.75rem;
+      margin-bottom: 0.7rem;
+      background: #fafafa;
+    }
+    .inline-checks { display: flex; gap: 1rem; margin: 0.45rem 0; font-size: 0.83rem; }
+    .inline-checks label { display: inline-flex; align-items: center; gap: 0.35rem; margin: 0; color: var(--text); }
+    .inline-checks input { width: auto; }
+    .review-foot {
+      padding: 0.8rem 1.2rem;
+      border-top: 1px solid var(--border);
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 0.6rem;
+      flex-wrap: wrap;
+      background: var(--bg);
+    }
+    .muted { color: var(--muted); font-size: 0.82rem; }
+  </style>
+</head>
+<body>
+  <header>
+    <div class="brand">COI Guard <span>by Papertrail Labs</span></div>
+    <div class="actions">
+      <button onclick="runExpirySweep()">Run Expiry Check</button>
+      <button class="primary" onclick="toggleSetup()">+ Setup / Add Vendor</button>
+      <a class="btn-link" href="/docs" target="_blank">API Docs</a>
+    </div>
+  </header>
+
+  <main>
+    <div id="toast" class="banner info"></div>
+
+    <section class="stats" id="stats"></section>
+
+    <section class="panel" id="setupPanel" style="display:none;">
+      <h2>Quick Setup &amp; Add Vendor</h2>
+      <div class="grid-2" style="margin-bottom: 0.9rem;">
+        <div>
+          <label>Organization (Certificate Holder)</label>
+          <select id="orgSelect"></select>
+        </div>
+        <div>
+          <label>Create New Organization (optional)</label>
+          <div style="display:flex; gap:0.4rem;">
+            <input id="newOrgName" placeholder="Apex General Contractors Inc" />
+            <button onclick="createOrg()">Create</button>
+          </div>
+        </div>
+      </div>
+
+      <div class="grid-2" style="margin-bottom: 0.9rem;">
+        <div>
+          <label>Requirement Profile</label>
+          <select id="profileSelect"></select>
+        </div>
+        <div>
+          <label>Quick-Create Default Subcontractor Profile</label>
+          <div style="display:flex; gap:0.4rem;">
+            <input id="newProfileName" placeholder="Standard Sub ($1M GL / $1M Auto / WC)" />
+            <button onclick="createDefaultProfile()">Create</button>
+          </div>
+        </div>
+      </div>
+
+      <div class="grid-2">
+        <div>
+          <label>Vendor / Subcontractor Name</label>
+          <input id="vendorName" placeholder="Blue Ridge Electrical LLC" />
+        </div>
+        <div>
+          <label>Vendor Contact Email</label>
+          <input id="vendorEmail" placeholder="ops@blueridge.example.com" />
+        </div>
+        <div>
+          <label>Insurance Agent Email (optional)</label>
+          <input id="agentEmail" placeholder="agent@broker.example.com" />
+        </div>
+        <div style="display:flex; align-items:flex-end;">
+          <button class="primary" onclick="createVendor()">Add Vendor</button>
+        </div>
+      </div>
+    </section>
+
+    <section class="panel">
+      <h2>Tracked Vendors &amp; Subcontractors</h2>
+      <table>
+        <thead>
+          <tr>
+            <th>Vendor</th>
+            <th>Contacts</th>
+            <th>Status</th>
+            <th>Earliest Expiration</th>
+            <th>Actions</th>
+          </tr>
+        </thead>
+        <tbody id="vendorsBody"></tbody>
+      </table>
+    </section>
+
+    <section class="panel">
+      <h2>Recent Compliance Reminders</h2>
+      <table>
+        <thead>
+          <tr>
+            <th>Sent To</th>
+            <th>Reason</th>
+            <th>Subject</th>
+            <th>Delivery</th>
+            <th>Timestamp</th>
+          </tr>
+        </thead>
+        <tbody id="remindersBody"></tbody>
+      </table>
+    </section>
+  </main>
+
+  <div class="modal-backdrop" id="reviewModal">
+    <div class="review-modal">
+      <div class="review-head">
+        <div>
+          <strong id="reviewTitle">Review Certificate</strong>
+          <span id="extractorBadge" class="pill info" style="margin-left:0.5rem;"></span>
+        </div>
+        <div class="actions">
+          <a id="openPdfLink" class="btn-link" target="_blank">Open PDF</a>
+          <button onclick="closeReview()">Close</button>
+        </div>
+      </div>
+      <div class="review-body">
+        <div class="pdf-pane">
+          <iframe id="pdfFrame" title="ACORD 25 Certificate PDF"></iframe>
+        </div>
+        <div class="form-pane">
+          <div id="lowConfBanner" class="banner warn"></div>
+          <h3 style="margin-top:0; font-size:0.95rem;">Compliance Checks</h3>
+          <div id="checksList" style="margin-bottom:1rem;"></div>
+
+          <h3 style="font-size:0.95rem;">Extracted ACORD 25 Fields (Editable)</h3>
+          <div class="grid-2" style="margin-bottom:0.7rem;">
+            <div>
+              <label>Insured Name</label>
+              <input id="editInsured" />
+            </div>
+            <div>
+              <label>Certificate Holder</label>
+              <input id="editHolder" />
+            </div>
+            <div>
+              <label>Producer</label>
+              <input id="editProducer" />
+            </div>
+            <div>
+              <label>Reviewer Name</label>
+              <input id="reviewerName" value="compliance@papertraillabs.local" />
+            </div>
+          </div>
+          <div style="margin-bottom:0.85rem;">
+            <label>Description of Operations</label>
+            <textarea id="editDescription"></textarea>
+          </div>
+
+          <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:0.5rem;">
+            <h3 style="margin:0; font-size:0.95rem;">Policies</h3>
+            <button onclick="addPolicyRow()">+ Add Policy</button>
+          </div>
+          <div id="policiesContainer"></div>
+        </div>
+      </div>
+      <div class="review-foot">
+        <span class="muted" id="reviewMeta"></span>
+        <div class="actions">
+          <button onclick="submitReview(null, false)">Save &amp; Re-Validate</button>
+          <button class="danger" onclick="submitReview('non_compliant', true)">Reject &amp; Send Fix Email</button>
+          <button class="success" onclick="submitReview('compliant', false)">Approve (Compliant)</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    let state = { orgs: [], profiles: [], vendors: [], reminders: [], activeCert: null, activeVendorId: null };
+
+    function esc(s) {
+      return String(s ?? "").replace(/[&<>"']/g, c => ({ "&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;" }[c]));
+    }
+
+    function showToast(msg) {
+      const el = document.getElementById("toast");
+      el.textContent = msg;
+      el.classList.add("show");
+    }
+
+    function toggleSetup() {
+      const p = document.getElementById("setupPanel");
+      p.style.display = p.style.display === "none" ? "block" : "none";
+    }
+
+    async function api(url, opts = {}) {
+      const res = await fetch(url, {
+        headers: { "Content-Type": "application/json", ...(opts.headers || {}) },
+        ...opts,
+      });
+      if (!res.ok) {
+        const err = await res.json().catch(() => ({ detail: res.statusText }));
+        throw new Error(err.detail || res.statusText);
+      }
+      return res.json();
+    }
+
+    async function refreshAll() {
+      const [orgs, profiles, vendors, reminders] = await Promise.all([
+        api("/api/organizations"),
+        api("/api/profiles"),
+        api("/api/vendors"),
+        api("/api/reminders"),
+      ]);
+      state.orgs = orgs;
+      state.profiles = profiles;
+      state.vendors = vendors;
+      state.reminders = reminders;
+      renderAll();
+    }
+
+    function renderAll() {
+      const counts = { compliant: 0, expiring_soon: 0, action: 0, missing: 0 };
+      for (const v of state.vendors) {
+        if (v.compliance_status === "compliant") counts.compliant++;
+        else if (v.compliance_status === "expiring_soon") counts.expiring_soon++;
+        else if (v.compliance_status === "missing") counts.missing++;
+        else counts.action++;
+      }
+      document.getElementById("stats").innerHTML = `
+        <div class="stat-card"><div class="stat-label">Total Vendors</div><div class="stat-val">${state.vendors.length}</div></div>
+        <div class="stat-card"><div class="stat-label">Compliant</div><div class="stat-val">${counts.compliant}</div></div>
+        <div class="stat-card"><div class="stat-label">Expiring Soon</div><div class="stat-val">${counts.expiring_soon}</div></div>
+        <div class="stat-card"><div class="stat-label">Needs Fix / Expired</div><div class="stat-val">${counts.action}</div></div>
+      `;
+
+      document.getElementById("orgSelect").innerHTML = state.orgs.length
+        ? state.orgs.map(o => `<option value="${esc(o.id)}">${esc(o.name)}</option>`).join("")
+        : `<option value="">-- Create an organization first --</option>`;
+
+      document.getElementById("profileSelect").innerHTML = state.profiles.length
+        ? state.profiles.map(p => `<option value="${esc(p.id)}">${esc(p.name)}</option>`).join("")
+        : `<option value="">-- Create a profile first --</option>`;
+
+      const vBody = document.getElementById("vendorsBody");
+      vBody.innerHTML = state.vendors.length ? state.vendors.map(v => `
+        <tr>
+          <td><strong>${esc(v.name)}</strong></td>
+          <td>
+            <div>${esc(v.contact_email)}</div>
+            ${v.agent_email ? `<div class="muted">Agent: ${esc(v.agent_email)}</div>` : ""}
+          </td>
+          <td><span class="pill ${esc(v.compliance_status)}">${esc(v.compliance_status.replace("_", " "))}</span></td>
+          <td>${v.earliest_expiration ? esc(v.earliest_expiration) : `<span class="muted">—</span>`}</td>
+          <td>
+            <div class="actions">
+              <button onclick="copyUploadLink('${esc(v.id)}')">Copy Upload Link</button>
+              ${v.latest_certificate_id ? `<button class="primary" onclick="openReview('${esc(v.latest_certificate_id)}', '${esc(v.id)}', '${esc(v.name)}')">Review COI</button>` : ""}
+              <button onclick="sendReminder('${esc(v.id)}')">Remind</button>
+            </div>
+          </td>
+        </tr>
+      `).join("") : `<tr><td colspan="5" class="muted">No vendors yet. Click "+ Setup / Add Vendor" to start.</td></tr>`;
+
+      const rBody = document.getElementById("remindersBody");
+      rBody.innerHTML = state.reminders.length ? state.reminders.map(r => `
+        <tr>
+          <td>${esc(r.sent_to)}</td>
+          <td><span class="pill ${esc(r.reason)}">${esc(r.reason)}</span></td>
+          <td>${esc(r.subject)}</td>
+          <td>${r.delivered ? "SMTP Sent" : "Logged (Dry-Run)"}</td>
+          <td class="muted">${new Date(r.sent_at).toLocaleString()}</td>
+        </tr>
+      `).join("") : `<tr><td colspan="5" class="muted">No reminders logged yet.</td></tr>`;
+    }
+
+    async function createOrg() {
+      const name = document.getElementById("newOrgName").value.trim();
+      if (!name) return;
+      await api("/api/organizations", { method: "POST", body: JSON.stringify({ name, certificate_holder_name: name }) });
+      document.getElementById("newOrgName").value = "";
+      showToast(`Created organization: ${name}`);
+      await refreshAll();
+    }
+
+    async function createDefaultProfile() {
+      const organization_id = document.getElementById("orgSelect").value;
+      if (!organization_id) return alert("Create or select an organization first.");
+      const name = document.getElementById("newProfileName").value.trim() || "Standard Subcontractor";
+      await api("/api/profiles", { method: "POST", body: JSON.stringify({ organization_id, name }) });
+      document.getElementById("newProfileName").value = "";
+      showToast(`Created profile: ${name}`);
+      await refreshAll();
+    }
+
+    async function createVendor() {
+      const organization_id = document.getElementById("orgSelect").value;
+      const requirement_profile_id = document.getElementById("profileSelect").value;
+      const name = document.getElementById("vendorName").value.trim();
+      const contact_email = document.getElementById("vendorEmail").value.trim();
+      const agent_email = document.getElementById("agentEmail").value.trim() || null;
+      if (!organization_id || !requirement_profile_id || !name || !contact_email) {
+        return alert("Organization, profile, vendor name, and contact email are required.");
+      }
+      await api("/api/vendors", {
+        method: "POST",
+        body: JSON.stringify({ organization_id, requirement_profile_id, name, contact_email, agent_email }),
+      });
+      document.getElementById("vendorName").value = "";
+      document.getElementById("vendorEmail").value = "";
+      document.getElementById("agentEmail").value = "";
+      showToast(`Added vendor: ${name}`);
+      await refreshAll();
+    }
+
+    async function copyUploadLink(vendorId) {
+      const data = await api(`/api/vendors/${vendorId}/upload-link`, { method: "POST" });
+      if (navigator.clipboard) await navigator.clipboard.writeText(data.upload_url).catch(() => {});
+      showToast(`Magic upload link (copied): ${data.upload_url}`);
+    }
+
+    async function sendReminder(vendorId) {
+      const res = await api(`/api/vendors/${vendorId}/remind`, { method: "POST" });
+      showToast(`Reminder ${res.delivered ? "emailed" : "logged (dry-run)"} to ${res.sent_to}`);
+      await refreshAll();
+    }
+
+    async function runExpirySweep() {
+      const res = await api("/api/reminders/run-expiry-check", { method: "POST" });
+      showToast(`Expiry sweep (${res.as_of}): checked ${res.checked} vendors, updated ${res.status_updated}, sent ${res.reminders_sent} reminders.`);
+      await refreshAll();
+    }
+
+    async function openReview(certId, vendorId, vendorName) {
+      const cert = await api(`/api/certs/${certId}`);
+      state.activeCert = cert;
+      state.activeVendorId = vendorId;
+
+      document.getElementById("reviewTitle").textContent = `${vendorName} — ${cert.file_name}`;
+      document.getElementById("extractorBadge").textContent = cert.extractor_used;
+      document.getElementById("pdfFrame").src = `/api/certs/${certId}/pdf`;
+      document.getElementById("openPdfLink").href = `/api/certs/${certId}/pdf`;
+      document.getElementById("reviewMeta").textContent = cert.reviewed_by
+        ? `Last reviewed by ${cert.reviewed_by}`
+        : `Uploaded ${new Date(cert.uploaded_at).toLocaleString()}`;
+
+      const ext = cert.extracted_data || {};
+      const lowConf = ext.low_confidence_fields || [];
+      const lowEl = document.getElementById("lowConfBanner");
+      if (lowConf.length) {
+        lowEl.textContent = `Low-confidence fields flagged by extractor: ${lowConf.join(", ")}. Please verify against the PDF on the left.`;
+        lowEl.classList.add("show");
+      } else {
+        lowEl.classList.remove("show");
+      }
+
+      const checks = (cert.validation_result && cert.validation_result.checks) || [];
+      document.getElementById("checksList").innerHTML = checks.map(c => `
+        <div class="check-item">
+          <span class="pill ${esc(c.status)}">${esc(c.status)}</span>
+          <div><strong>${esc(c.label)}:</strong> ${esc(c.message)}</div>
+        </div>
+      `).join("");
+
+      document.getElementById("editInsured").value = ext.insured_name || "";
+      document.getElementById("editHolder").value = ext.certificate_holder || "";
+      document.getElementById("editProducer").value = ext.producer_name || "";
+      document.getElementById("editDescription").value = ext.description_of_operations || "";
+
+      renderPolicies(ext.policies || []);
+      document.getElementById("reviewModal").classList.add("open");
+    }
+
+    function renderPolicies(policies) {
+      const container = document.getElementById("policiesContainer");
+      container.innerHTML = "";
+      policies.forEach((p, idx) => appendPolicyCard(container, p, idx));
+    }
+
+    function appendPolicyCard(container, p = {}) {
+      const div = document.createElement("div");
+      div.className = "policy-card";
+      div.innerHTML = `
+        <div class="grid-2">
+          <div>
+            <label>Policy Type</label>
+            <select class="pol-type">
+              ${["GL","AUTO","UMBRELLA","WORKERS_COMP","CARGO","OTHER"].map(t =>
+                `<option value="${t}" ${p.policy_type === t ? "selected" : ""}>${t}</option>`
+              ).join("")}
+            </select>
+          </div>
+          <div>
+            <label>Policy Number</label>
+            <input class="pol-num" value="${esc(p.policy_number || "")}" />
+          </div>
+          <div>
+            <label>Effective Date (YYYY-MM-DD)</label>
+            <input class="pol-eff" value="${esc(p.effective_date || "")}" placeholder="2026-01-01" />
+          </div>
+          <div>
+            <label>Expiration Date (YYYY-MM-DD)</label>
+            <input class="pol-exp" value="${esc(p.expiration_date || "")}" placeholder="2027-01-01" />
+          </div>
+        </div>
+        <div class="inline-checks">
+          <label><input type="checkbox" class="pol-addl" ${p.additional_insured_checked ? "checked" : ""}/> Additional Insured</label>
+          <label><input type="checkbox" class="pol-subr" ${p.subrogation_waived_checked ? "checked" : ""}/> Waiver of Subrogation</label>
+          <button style="margin-left:auto;" onclick="this.closest('.policy-card').remove()">Remove</button>
+        </div>
+        <div>
+          <label>Limits JSON (USD)</label>
+          <input class="pol-limits" value='${esc(JSON.stringify(p.limits || {}))}' />
+        </div>
+      `;
+      container.appendChild(div);
+    }
+
+    function addPolicyRow() {
+      appendPolicyCard(document.getElementById("policiesContainer"), { policy_type: "GL", limits: { each_occurrence: 1000000 } });
+    }
+
+    function collectExtractedPayload() {
+      const cards = document.querySelectorAll("#policiesContainer .policy-card");
+      const policies = Array.from(cards).map(card => ({
+        policy_type: card.querySelector(".pol-type").value,
+        policy_number: card.querySelector(".pol-num").value.trim() || null,
+        effective_date: card.querySelector(".pol-eff").value.trim() || null,
+        expiration_date: card.querySelector(".pol-exp").value.trim() || null,
+        additional_insured_checked: card.querySelector(".pol-addl").checked,
+        subrogation_waived_checked: card.querySelector(".pol-subr").checked,
+        limits: JSON.parse(card.querySelector(".pol-limits").value || "{}"),
+      }));
+      return {
+        insured_name: document.getElementById("editInsured").value.trim() || null,
+        certificate_holder: document.getElementById("editHolder").value.trim() || null,
+        producer_name: document.getElementById("editProducer").value.trim() || null,
+        description_of_operations: document.getElementById("editDescription").value.trim() || null,
+        policies,
+      };
+    }
+
+    async function submitReview(forcedStatus, sendFixEmail) {
+      if (!state.activeCert) return;
+      let extracted_data;
+      try {
+        extracted_data = collectExtractedPayload();
+      } catch (e) {
+        return alert("Invalid Limits JSON in one of the policy cards: " + e.message);
+      }
+      const reviewed_by = document.getElementById("reviewerName").value.trim() || "reviewer";
+      // When saving edits without forcing approve/reject, derive status via a pre-save or send current status then re-read revalidation.
+      const targetStatus = forcedStatus || (state.activeCert.status === "pending_review" ? "non_compliant" : state.activeCert.status);
+      const updated = await api(`/api/certs/${state.activeCert.id}/review`, {
+        method: "POST",
+        body: JSON.stringify({
+          status: targetStatus,
+          reviewed_by,
+          extracted_data,
+        }),
+      });
+      // If user clicked "Save & Re-Validate" (forcedStatus === null), align status to re-validated overall_status.
+      if (!forcedStatus && updated.validation_result && updated.validation_result.overall_status !== updated.status) {
+        await api(`/api/certs/${state.activeCert.id}/review`, {
+          method: "POST",
+          body: JSON.stringify({
+            status: updated.validation_result.overall_status,
+            reviewed_by,
+          }),
+        });
+      }
+      if (sendFixEmail && state.activeVendorId) {
+        await api(`/api/vendors/${state.activeVendorId}/remind`, { method: "POST" });
+        showToast("Marked non-compliant and logged fix-request email.");
+      } else {
+        showToast("Certificate review saved.");
+      }
+      await openReview(state.activeCert.id, state.activeVendorId, state.activeCert.file_name);
+      await refreshAll();
+    }
+
+    function closeReview() {
+      document.getElementById("reviewModal").classList.remove("open");
+    }
+
+    refreshAll().catch(err => showToast("Failed to load data: " + err.message));
+  </script>
+</body>
+</html>
